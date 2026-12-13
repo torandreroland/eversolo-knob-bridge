@@ -34,7 +34,27 @@ jobs:
         with:
           gradle-version: '8.7'
       - run: gradle --no-daemon :app:assembleDebug
+      - name: Name APK
+        id: apk
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import shutil
+          output = Path("app/build/outputs/apk/debug")
+          metadata = json.loads((output / "output-metadata.json").read_text())
+          element, = metadata["elements"]
+          version = element["versionName"]
+          name = f"eversolo-knob-bridge-v{version}"
+          Path("dist").mkdir(exist_ok=True)
+          shutil.copy2(output / element["outputFile"], Path("dist") / f"{name}.apk")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as env:
+              print(f"name={name}", file=env)
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: Eversolo-Knob-Bridge-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ${{ steps.apk.outputs.name }}
+          path: dist/${{ steps.apk.outputs.name }}.apk
+          if-no-files-found: error
