@@ -20,9 +20,11 @@ Enter the same keystore password when prompted by the last command. Run **Build 
 
 **Migration from v0.1.0:** the original APK was debug-signed. Android will not install a release signed by a different key over it. Record MQTT settings first, uninstall the old app, install the signed release, grant READ_LOGS again, and configure the bridge. Future releases with the same signing key can be upgraded with `adb install -r` without losing settings. MQTT discovery may create a new device after the one-time reinstall because the installation ID is regenerated.
 
+Starting with v0.1.3, an in-place APK update triggers Android's MY_PACKAGE_REPLACED broadcast and automatically restores the foreground bridge service if it was enabled, the broker is configured and READ_LOGS is still granted. This is independent of the automatic reboot startup preference. If Stop bridge was selected, the service stays stopped. Do not force-stop or uninstall before a normal signed update; force-stopped packages and vendor startup restrictions may prevent broadcast delivery. Verify automatic restart on the device.
+
 ## Install and configure
 
-1. With the existing Wi-Fi ADB connection active, run `adb install -r eversolo-knob-bridge-v0.1.1.apk`.
+1. With the existing Wi-Fi ADB connection active, run `adb install -r eversolo-knob-bridge-v0.1.3.apk`.
 2. Run `adb shell pm grant no.knobbridge.eversolo android.permission.READ_LOGS`.
 3. Open **Eversolo Knob Bridge** from the launcher or Activity Launcher, or run `adb shell am start -n no.knobbridge.eversolo/.MainActivity`.
 4. Enter the broker hostname/IP, port (1883 or 8883 for TLS), username/password if required, and topic. Enable discovery/boot options as desired. Tap **Save & start bridge**.
