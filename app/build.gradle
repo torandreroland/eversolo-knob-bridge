@@ -27,6 +27,10 @@ android {
             }
         }
     }
+    // Privately distributed APK; Google Play target API deadlines do not apply.
+    lint {
+        disable 'ExpiredTargetSdkVersion'
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     packaging { resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*'] } }
 }
