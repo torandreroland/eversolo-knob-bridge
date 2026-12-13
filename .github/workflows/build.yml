@@ -8,11 +8,28 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Locate Android SDK and install required packages
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::Android SDK command-line tools not found at $SDK_ROOT"
+            exit 1
+          fi
+          echo "Using $SDKMANAGER"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Test log event parser
+        run: |
+          mkdir -p /tmp/knobtest
+          javac -d /tmp/knobtest app/src/main/java/no/knobbridge/eversolo/LogEvent.java tests/LogEventTest.java
+          java -cp /tmp/knobtest no.knobbridge.eversolo.LogEventTest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
