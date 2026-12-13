@@ -6,6 +6,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      apk_name: ${{ steps.apk.outputs.name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -58,3 +62,34 @@ jobs:
           name: ${{ steps.apk.outputs.name }}
           path: dist/${{ steps.apk.outputs.name }}.apk
           if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.build.outputs.apk_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.apk_name }}
+          path: dist
+      - name: Publish versioned GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APK_NAME: ${{ needs.build.outputs.apk_name }}
+        run: |
+          TAG="${APK_NAME#eversolo-knob-bridge-}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving published assets unchanged."
+            exit 0
+          fi
+          gh release create "$TAG" "dist/$APK_NAME.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Eversolo Knob Bridge $TAG" \
+            --notes "Android APK for Eversolo DMP-A6. Publishes volume knob events over MQTT, with Home Assistant discovery and automatic startup after reboot. See the README for installation and the required READ_LOGS permission. This APK uses debug signing; upgrades from another build may require uninstalling the existing application if its signing key differs."
