@@ -6,8 +6,26 @@ android {
         applicationId 'no.knobbridge.eversolo'
         minSdk 26
         targetSdk 32
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.1.1'
+    }
+    def signingPath = System.getenv('EVERSOLO_SIGNING_STORE')
+    def signingPassword = System.getenv('EVERSOLO_SIGNING_PASSWORD')
+    if (signingPath && signingPassword) {
+        signingConfigs {
+            release {
+                storeFile file(signingPath)
+                storePassword signingPassword
+                storeType 'PKCS12'
+                keyAlias 'eversolo-knob-bridge'
+                keyPassword signingPassword
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig signingConfigs.release
+            }
+        }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     packaging { resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*'] } }

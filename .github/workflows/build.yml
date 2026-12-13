@@ -37,7 +37,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - run: gradle --no-daemon :app:assembleDebug
+      - name: Build with persistent release signing key
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          EVERSOLO_SIGNING_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$EVERSOLO_SIGNING_PASSWORD" ]; then
+            echo "::error::Configure ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD repository secrets. See README."
+            exit 1
+          fi
+          umask 077
+          export EVERSOLO_SIGNING_STORE="$(mktemp "$RUNNER_TEMP/eversolo-signing-XXXXXX.p12")"
+          trap 'rm -f "$EVERSOLO_SIGNING_STORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$EVERSOLO_SIGNING_STORE"
+          unset KEYSTORE_BASE64
+          gradle --no-daemon :app:assembleRelease
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
       - name: Name APK
         id: apk
         shell: bash
@@ -47,7 +63,7 @@ jobs:
           import os
           from pathlib import Path
           import shutil
-          output = Path("app/build/outputs/apk/debug")
+          output = Path("app/build/outputs/apk/release")
           metadata = json.loads((output / "output-metadata.json").read_text())
           element, = metadata["elements"]
           version = element["versionName"]
@@ -92,4 +108,4 @@ jobs:
           gh release create "$TAG" "dist/$APK_NAME.apk" \
             --target "$GITHUB_SHA" \
             --title "Eversolo Knob Bridge $TAG" \
-            --notes "Android APK for Eversolo DMP-A6. Publishes volume knob events over MQTT, with Home Assistant discovery and automatic startup after reboot. See the README for installation and the required READ_LOGS permission. This APK uses debug signing; upgrades from another build may require uninstalling the existing application if its signing key differs."
+            --notes "Android APK for Eversolo DMP-A6. Publishes volume knob events over MQTT, with Home Assistant discovery and automatic startup after reboot. See the README for installation and the required READ_LOGS permission. Signed with the persistent release key. When migrating from the v0.1.0 debug-signed build, uninstall it once, reinstall, regrant READ_LOGS and restore MQTT configuration. Subsequent releases signed with the same key support in-place upgrades."

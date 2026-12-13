@@ -1,14 +1,28 @@
-# Eversolo Knob Bridge (0.1.0)
+# Eversolo Knob Bridge
 
-Native Java Android app designed for Eversolo DMP-A6 Android 11. Detects `bob: phone KEYCODE_VOLUME_UP` and `DOWN` from local logcat and publishes clockwise/counterclockwise to MQTT. No changes to the Eversolo firmware. The Android app is not yet built or tested on hardware; the pure Java log parser has a small passing unit test.
+Native Java Android app designed for Eversolo DMP-A6 Android 11. Detects `bob: phone KEYCODE_VOLUME_UP` and `DOWN` from local logcat and publishes clockwise/counterclockwise to MQTT. No changes to the Eversolo firmware. The app has been verified publishing MQTT events and controlling receiver volume through Home Assistant. Reboot and vendor standby behavior still require device-specific verification.
 
 ## Build
 
-Open this directory in Android Studio (JDK 17; Android SDK 34, Gradle 8.7 / AGP 8.5.2). Sync, then use Build > Build APK(s), or run `gradle :app:assembleDebug` with Gradle 8.7 installed and the Android SDK configured. Output: `app/build/outputs/apk/debug/app-debug.apk`. No Gradle wrapper is included. Alternatively, push the project contents (including `.github/workflows/build.yml`) to a private GitHub repository and run **Build Android APK** in Actions, then download the APK artifact. Debug signing keys may change between clean CI runs; an upgrade may require uninstalling the previous version and granting permission again. Use a stable private signing key for distribution.
+Open this directory in Android Studio (JDK 17; Android SDK 34, Gradle 8.7 / AGP 8.5.2). Sync, then use Build > Build APK(s), or run `gradle :app:assembleDebug` with Gradle 8.7 installed and the Android SDK configured. Output: `app/build/outputs/apk/debug/app-debug.apk`. No Gradle wrapper is included. GitHub Actions builds a persistently signed release APK and publishes it to GitHub Releases after a successful build on main. Download the versioned APK from Releases. Local debug builds use a separate signing key.
+
+### One-time signing setup (repository owner)
+
+On a trusted local machine with JDK and GitHub CLI installed, generate a private PKCS12 keystore. Choose a strong password and keep an encrypted offline backup of the file and password. Do not commit the keystore.
+
+```sh
+keytool -genkeypair -storetype PKCS12 -keystore eversolo-knob-bridge.p12 -alias eversolo-knob-bridge -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Eversolo Knob Bridge"
+base64 < eversolo-knob-bridge.p12 | tr -d '\n' | gh secret set ANDROID_KEYSTORE_BASE64 --repo torandreroland/eversolo-knob-bridge
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo torandreroland/eversolo-knob-bridge
+```
+
+Enter the same keystore password when prompted by the last command. Run **Build Android APK** again on main after both secrets are configured. Missing secrets intentionally fail the build instead of publishing an APK signed with a temporary key. The signing key is restored only into runner temporary storage and removed after the build. Keep the key unchanged for all future versions, and increment both versionCode and versionName for new releases.
+
+**Migration from v0.1.0:** the original APK was debug-signed. Android will not install a release signed by a different key over it. Record MQTT settings first, uninstall the old app, install the signed release, grant READ_LOGS again, and configure the bridge. Future releases with the same signing key can be upgraded with `adb install -r` without losing settings. MQTT discovery may create a new device after the one-time reinstall because the installation ID is regenerated.
 
 ## Install and configure
 
-1. With the existing Wi-Fi ADB connection active, run `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+1. With the existing Wi-Fi ADB connection active, run `adb install -r eversolo-knob-bridge-v0.1.1.apk`.
 2. Run `adb shell pm grant no.knobbridge.eversolo android.permission.READ_LOGS`.
 3. Open **Eversolo Knob Bridge** from the launcher or Activity Launcher, or run `adb shell am start -n no.knobbridge.eversolo/.MainActivity`.
 4. Enter the broker hostname/IP, port (1883 or 8883 for TLS), username/password if required, and topic. Enable discovery/boot options as desired. Tap **Save & start bridge**.
