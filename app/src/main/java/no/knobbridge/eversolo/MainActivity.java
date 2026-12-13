@@ -26,6 +26,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(20),dp(16),dp(20),dp(24));root.setFocusableInTouchMode(true);scroll.addView(root);setContentView(scroll);
         text("Eversolo Knob Bridge",25,Color.WHITE);
+        text(appVersion(),13,0xffb8c3ca);
         text("Control external volume over MQTT. Keep volume passthrough enabled.",14,0xffb8c3ca);
         permission=text("",14,0xffb8c3ca);status=text("",16,0xff80cbc4);counts=text("",14,0xffb8c3ca);
         text("MQTT broker",20,Color.WHITE);
@@ -54,6 +55,15 @@ public final class MainActivity extends Activity {
     private EditText field(String label,String value,int type,String hint){text(label,13,0xffd7e0e5);EditText e=new EditText(this);e.setSingleLine(true);e.setInputType(type);e.setText(value);e.setHint(hint);e.setTextSize(16);root.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;}
     private CheckBox check(String label,boolean value){CheckBox c=new CheckBox(this);c.setText(label);c.setChecked(value);root.addView(c);return c;}
     private void button(String title,View.OnClickListener action){Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setOnClickListener(action);root.addView(b,new LinearLayout.LayoutParams(-1,-2));}
+    private String appVersion(){
+        try {
+            android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);
+            long build=android.os.Build.VERSION.SDK_INT>=28?info.getLongVersionCode():info.versionCode;
+            return "Version "+info.versionName+" (build "+build+")";
+        } catch(PackageManager.NameNotFoundException e) {
+            return "Version unavailable";
+        }
+    }
     private boolean allowed(){return checkSelfPermission("android.permission.READ_LOGS")==PackageManager.PERMISSION_GRANTED;}
     private void updateStatus(){permission.setText("System log access: "+(allowed()?"Granted":"Permission required"));permission.setTextColor(allowed()?0xff80cbc4:0xffffb074);status.setText("MQTT: "+BridgeService.mqttStatus+"\nLog monitor: "+BridgeService.logStatus);counts.setText("Clockwise: "+BridgeService.clockwise.get()+"   Counterclockwise: "+BridgeService.counterclockwise.get()+"\nPublished: "+BridgeService.sent.get()+"   Dropped: "+BridgeService.dropped.get());}
     private void saveStart(){
